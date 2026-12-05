@@ -168,12 +168,13 @@ begin
     Args := Args + ' -CheckServer -ServerPath "' + ExpandConstant('{app}\HomeServer') + '"';
   if WizardIsComponentSelected('client') then
     Args := Args + ' -CheckClient -ClientPath "' + ExpandConstant('{localappdata}\DesktopHookClient') + '"';
-  if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+  if not Exec(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
     Args, '', SW_HIDE, ewWaitUntilTerminated, ExitCode) then
   begin
     Result := 'Windows could not run the prerequisite checks.';
     exit;
   end;
+  Log('Prerequisite check exit code: ' + IntToStr(ExitCode));
   case ExitCode of
     2: Result := 'Install a supported Node.js LTS version on the server and reopen Setup.';
     3: Result := 'Install the .NET 8 Desktop Runtime (Windows x64) and retry.';
@@ -181,7 +182,8 @@ begin
     5: Result := 'The queue cannot be reached or written. Check the mapped drive and share permissions.';
     6: Result := 'HomeServer cannot be installed in its folder on C:. Ask the installation owner to prepare a writable folder.';
     0: Result := '';
-    else Result := 'The local client folder on C: must be writable by the installer and protected from changes by other accounts.';
+    7: Result := 'The local client folder on C: must be writable by the installer and protected from changes by other accounts.';
+    else Result := 'Windows could not complete the prerequisite checks. Review the Setup log and check your organization''s PowerShell policy.';
   end;
 end;
 

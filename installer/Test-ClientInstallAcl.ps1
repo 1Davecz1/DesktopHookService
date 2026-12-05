@@ -69,7 +69,7 @@ try {
             if (!$accounts.Count -or @($accounts | Where-Object { $_ -isnot [string] -or $_ -notmatch '^[^\\/\x00-\x1f]+\\[^\\/\x00-\x1f]+$' -or $_ -ne $_.Trim() -or $_.Length -gt 256 }).Count) { exit 4 }
         } catch { exit 4 }
     }
-} catch { exit 1 }
+} catch { exit 7 }
 }
 
 try {
