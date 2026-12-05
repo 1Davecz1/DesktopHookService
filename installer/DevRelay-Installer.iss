@@ -4,6 +4,7 @@ AppName=DesktopHookService
 AppVersion=2.0.0
 DefaultDirName=C:\ClaudeCode\DevRelay
 DisableDirPage=yes
+DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -22,19 +23,17 @@ Name: client; Description: "Desktop client"; Types: full client
 
 [Files]
 Source: "Test-ClientInstallAcl.ps1"; Flags: dontcopy
-Source: "Manage-AllowedUsers.ps1"; DestDir: "X:\DesktopHookService\DesktopHookService\bin"; Components: client; Flags: ignoreversion
-Source: "Manage-AllowedUsers.ps1"; DestDir: "{app}\HomeServer"; Components: server; Flags: ignoreversion
-Source: "client\*"; DestDir: "X:\DesktopHookService\DesktopHookService\bin"; Components: client; Flags: ignoreversion
+Source: "Manage-AllowedUsers.ps1"; DestDir: "{localappdata}\DesktopHookClient"; Components: client; Flags: ignoreversion
+Source: "client\*"; DestDir: "{localappdata}\DesktopHookClient"; Components: client; Flags: ignoreversion
 Source: "server\*"; DestDir: "{app}\HomeServer"; Components: server; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "config.example.json"; DestDir: "{app}\HomeServer"; DestName: "config.json"; Components: server; Flags: onlyifdoesntexist uninsneveruninstall
 Source: "PUBLIC_SETUP.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{userprograms}\DesktopHookService\Desktop client"; Filename: "X:\DesktopHookService\DesktopHookService\bin\DesktopHookService.exe"; Components: client
+Name: "{userprograms}\DesktopHookService\Desktop client"; Filename: "{localappdata}\DesktopHookClient\DesktopHookService.exe"; WorkingDir: "{localappdata}\DesktopHookClient"; Components: client
 Name: "{userprograms}\DesktopHookService\HomeServer"; Filename: "{app}\HomeServer\start.bat"; WorkingDir: "{app}\HomeServer"; Components: server
 Name: "{userprograms}\DesktopHookService\Setup guide"; Filename: "{app}\PUBLIC_SETUP.md"
-Name: "{userprograms}\DesktopHookService\Manage allowed users"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -File ""X:\DesktopHookService\DesktopHookService\bin\Manage-AllowedUsers.ps1"""; Components: client
-Name: "{userprograms}\DesktopHookService\Manage allowed users (server)"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -File ""{app}\HomeServer\Manage-AllowedUsers.ps1"""; Components: server
+Name: "{userprograms}\DesktopHookService\Manage allowed users"; Filename: "{sys}\WindowsPowerShell\v1.0\powershell.exe"; Parameters: "-NoProfile -File ""{localappdata}\DesktopHookClient\Manage-AllowedUsers.ps1"""; Components: client
 
 [Code]
 var
@@ -43,8 +42,10 @@ var
   Accounts: TNewListBox;
   AccountInput: TNewEdit;
 
-const
-  PolicyFile = 'X:\DesktopHookService\DesktopHookService\bin\allowed_users.json';
+function PolicyFile: String;
+begin
+  Result := ExpandConstant('{localappdata}\DesktopHookClient\allowed_users.json');
+end;
 
 function QualifiedAccount(const Name: String): Boolean;
 var
@@ -97,9 +98,10 @@ end;
 procedure InitializeWizard;
 begin
   QueuePage := CreateInputDirPage(wpSelectComponents, 'Shared queue', 'Choose the data folder',
-    'Use the same shared folder on both PCs. Existing settings are preserved.', False, '');
+    'X:\Data is the shared queue. The client installs on C:. To run the client from X:, copy DesktopHookClient there manually after Setup.', False, '');
   QueuePage.Add('Data folder:');
-  QueuePage.Values[0] := 'X:\Data';
+  if DirExists('X:\') then QueuePage.Values[0] := 'X:\Data'
+  else QueuePage.Values[0] := ExpandConstant('{app}\Data');
   UsersPage := CreateCustomPage(QueuePage.ID, 'Allowed Windows users',
     'Choose who may open the desktop app. You can change this list after setup.');
   Accounts := TNewListBox.Create(UsersPage.Surface);
@@ -116,7 +118,7 @@ end;
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
   Result := (PageID = UsersPage.ID) and
-    (not WizardIsComponentSelected('client') or not WizardIsComponentSelected('server') or FileExists(PolicyFile));
+    (not WizardIsComponentSelected('client') or FileExists(PolicyFile));
 end;
 
 function NextButtonClick(CurPageID: Integer): Boolean;
@@ -139,11 +141,6 @@ begin
     Result := False;
     exit;
   end;
-  if WizardIsComponentSelected('client') and not DirExists('X:\') then
-  begin
-    MsgBox('Connect drive X: under your current Windows account, then retry.', mbError, MB_OK);
-    Result := False;
-  end;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -159,8 +156,7 @@ begin
     Result := 'Enter an absolute queue path.';
     exit;
   end;
-  if WizardIsComponentSelected('client') and WizardIsComponentSelected('server') and
-    not FileExists(PolicyFile) and (Accounts.Items.Count = 0) then
+  if WizardIsComponentSelected('client') and not FileExists(PolicyFile) and (Accounts.Items.Count = 0) then
   begin
     Result := 'Add at least one Windows account using interactive Setup.';
     exit;
@@ -170,9 +166,8 @@ begin
     '" -QueuePath "' + AddBackslash(Folder) + '."';
   if WizardIsComponentSelected('server') then
     Args := Args + ' -CheckServer -ServerPath "' + ExpandConstant('{app}\HomeServer') + '"';
-  if WizardIsComponentSelected('client') then Args := Args + ' -CheckClient';
-  if WizardIsComponentSelected('client') and not WizardIsComponentSelected('server') then
-    Args := Args + ' -RequirePolicy';
+  if WizardIsComponentSelected('client') then
+    Args := Args + ' -CheckClient -ClientPath "' + ExpandConstant('{localappdata}\DesktopHookClient') + '"';
   if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
     Args, '', SW_HIDE, ewWaitUntilTerminated, ExitCode) then
   begin
@@ -182,11 +177,11 @@ begin
   case ExitCode of
     2: Result := 'Install a supported Node.js LTS version on the server and reopen Setup.';
     3: Result := 'Install the .NET 8 Desktop Runtime (Windows x64) and retry.';
-    4: Result := 'Ask the installation owner to create the allowed-users list before installing the client.';
+    4: Result := 'The existing allowed-users file is invalid. Ask the installation owner to repair it before retrying.';
     5: Result := 'The queue cannot be reached or written. Check the mapped drive and share permissions.';
     6: Result := 'HomeServer cannot be installed in its folder on C:. Ask the installation owner to prepare a writable folder.';
     0: Result := '';
-    else Result := 'Prepare the protected X: client folder, then retry. See the setup guide for permissions.';
+    else Result := 'The local client folder on C: must be writable by the installer and protected from changes by other accounts.';
   end;
 end;
 
@@ -218,7 +213,7 @@ begin
   end;
   if WizardIsComponentSelected('client') then
   begin
-    Target := 'X:\DesktopHookService\DesktopHookService\bin\settings.json';
+    Target := ExpandConstant('{localappdata}\DesktopHookClient\settings.json');
     if not FileExists(Target) then
     begin
       JsonPath := Queue;
@@ -226,7 +221,7 @@ begin
       if not SaveUtf8(Target, '{"DataDir":"' + JsonPath + '"}') then
         RaiseException('Could not create the client configuration.');
     end;
-    if not FileExists(PolicyFile) and WizardIsComponentSelected('server') then
+    if not FileExists(PolicyFile) then
     begin
       Policy := '[';
       for I := 0 to Accounts.Items.Count - 1 do
@@ -241,4 +236,12 @@ begin
         RaiseException('Could not save the allowed-users list.');
     end;
   end;
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpFinished) and WizardIsComponentSelected('client') then
+    WizardForm.FinishedLabel.Caption := 'The desktop client is in %LOCALAPPDATA%\DesktopHookClient.' + #13#10 + #13#10 +
+      'To launch it from X:, copy that entire folder to X:\DesktopHookClient yourself.' + #13#10 +
+      'Only use an X: folder protected from changes by other users. For local use, open Desktop client from Start.';
 end;

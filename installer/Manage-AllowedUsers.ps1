@@ -1,6 +1,6 @@
 Add-Type -AssemblyName System.Windows.Forms
 $ErrorActionPreference = 'Stop'
-$directory = 'X:\DesktopHookService\DesktopHookService\bin'
+$directory = $PSScriptRoot
 $file = Join-Path $directory 'allowed_users.json'
 
 function Notify([string]$Message) {

@@ -26,8 +26,8 @@ public sealed class AppSettings
     public bool ClickThrough { get; set; }
     public int Transparency { get; set; } = 10;
 
-    private static string Folder => Path.Combine(AppPaths.Root, "DesktopHookService");
-    private static string SettingsPath => Path.Combine(AppPaths.Root, "appsettings.json");
+    private static string Folder => AppPaths.LocalDir;
+    private static string SettingsPath => Path.Combine(Folder, "preferences.json");
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     private static JsonObject ReadSettings()

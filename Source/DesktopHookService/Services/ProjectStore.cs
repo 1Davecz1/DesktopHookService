@@ -19,7 +19,7 @@ internal sealed class ProjectWorkspace
 
 internal static class ProjectStore
 {
-    private static string FilePath => Path.Combine(AppPaths.Root, "DesktopHookService", "projects.json");
+    private static string FilePath => Path.Combine(AppPaths.LocalDir, "projects.json");
 
     public static List<ProjectWorkspace> Load()
     {

@@ -10,8 +10,7 @@ namespace DesktopHookService.Services;
 //   Binary files: "RLY1" + nonce(12) + tag(16) + ciphertext
 // Every message is bound to a context such as "req:<id>", so one file can't pose as another.
 //
-// The key is read from (first found): the RELAY_KEY environment variable,
-// %LOCALAPPDATA%\DesktopHookService\appsettings.json, appsettings.json next to the .exe.   {"RelayKey": "<base64>"}
+// The public client reads the relay key from the environment or private per-user storage.
 public static class RelayCrypto
 {
     public const string Magic = "RLY1";
@@ -41,25 +40,10 @@ public static class RelayCrypto
     private static string? ReadSetting()
     {
         if (Environment.GetEnvironmentVariable("RELAY_KEY") is { } fromEnvironment) return fromEnvironment;
-        foreach (string folder in new[] { AppPaths.LocalDir, AppContext.BaseDirectory })
-        {
-            string file = Path.Combine(folder, "appsettings.json");
-            if (!File.Exists(file)) continue;
-            using var doc = JsonDocument.Parse(File.ReadAllText(file));
-            if (doc.RootElement.TryGetProperty("RelayKey", out var value) && value.GetString() is { Length: > 0 } key) return key;
-        }
-        string settingsFile = Path.Combine(AppContext.BaseDirectory, "settings.json");
-        if (File.Exists(settingsFile))
-        {
-            using var settings = JsonDocument.Parse(File.ReadAllText(settingsFile));
-            if (settings.RootElement.TryGetProperty("RelayKeyFile", out var location) &&
-                location.GetString() is { Length: > 0 } keyFile && File.Exists(keyFile))
-            {
-                using var credentials = JsonDocument.Parse(File.ReadAllText(keyFile));
-                if (credentials.RootElement.TryGetProperty("RelayKey", out var stored)) return stored.GetString();
-            }
-        }
-        return null;
+        string file = Path.Combine(AppPaths.LocalDir, "appsettings.json");
+        if (!File.Exists(file)) return null;
+        using var doc = JsonDocument.Parse(File.ReadAllText(file));
+        return doc.RootElement.TryGetProperty("RelayKey", out var value) ? value.GetString() : null;
     }
 
     // Why this client and HomeServer can't understand each other, or null if they can.

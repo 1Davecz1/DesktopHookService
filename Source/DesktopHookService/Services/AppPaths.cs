@@ -40,6 +40,8 @@ public static class AppPaths
     private static string FindRoot(string start)
     {
         var dir = new DirectoryInfo(start);
+        if (dir.Name.Equals("DesktopHookClient", StringComparison.OrdinalIgnoreCase))
+            return LocalDir;
         while (dir != null)
         {
             bool hasClient = Directory.Exists(Path.Combine(dir.FullName, "DesktopHookService"));

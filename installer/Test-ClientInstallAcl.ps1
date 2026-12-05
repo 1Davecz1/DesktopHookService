@@ -1,10 +1,14 @@
-param([switch]$CheckServer, [switch]$CheckClient, [switch]$RequirePolicy,
-    [Parameter(Mandatory)][string]$QueuePath, [string]$ServerPath)
+param([switch]$CheckServer, [switch]$CheckClient,
+    [Parameter(Mandatory)][string]$QueuePath, [string]$ServerPath, [string]$ClientPath)
 
 $ErrorActionPreference = 'Stop'
-$directory = 'X:\DesktopHookService\DesktopHookService\bin'
+$directory = $ClientPath
 $current = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 $trusted = @($current, 'S-1-5-18', 'S-1-5-32-544')
+try {
+    $installerOwner = [Security.Principal.NTAccount]::new('NT SERVICE', 'TrustedInstaller')
+    $trusted += $installerOwner.Translate([Security.Principal.SecurityIdentifier]).Value
+} catch { }
 $writeMask = 2 -bor 4 -bor 16 -bor 64 -bor 256 -bor 65536 -bor 262144 -bor 524288
 $ancestorMask = 64 -bor 65536 -bor 262144 -bor 524288
 
@@ -45,7 +49,7 @@ $dotnetRoot = Join-Path $env:ProgramFiles 'dotnet\shared\Microsoft.WindowsDeskto
 if (!(Get-ChildItem -LiteralPath $dotnetRoot -Directory -ErrorAction SilentlyContinue | Where-Object Name -Match '^8\.0\.\d+$')) { exit 3 }
 
 try {
-    # Require the share owner to prepare the protected application path before Setup writes to it.
+    [void][IO.Directory]::CreateDirectory($directory)
     Assert-Protected $directory $writeMask
     for ($parent = (Get-Item -LiteralPath $directory).Parent; $parent; $parent = $parent.Parent) {
         Assert-Protected $parent.FullName $ancestorMask
@@ -55,7 +59,7 @@ try {
     }
     Assert-Writable $directory
     $policy = Join-Path $directory 'allowed_users.json'
-    if ($RequirePolicy -or (Test-Path -LiteralPath $policy)) {
+    if (Test-Path -LiteralPath $policy) {
         try {
             $item = Get-Item -LiteralPath $policy
             if ($item.Length -lt 4 -or $item.Length -gt 65536) { exit 4 }
