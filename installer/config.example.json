@@ -1,0 +1,6 @@
+{
+  "dataDir": "X:\\Data",
+  "workDir": "workspace",
+  "pollMs": 500,
+  "timeoutMs": 600000
+}

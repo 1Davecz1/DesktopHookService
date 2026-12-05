@@ -1,0 +1,13 @@
+{
+  "name": "homeserver",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Encrypted file relay for the DesktopHookService client",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

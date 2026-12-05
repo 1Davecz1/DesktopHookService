@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- The Windows version in the target name gives access to the built-in OCR (Windows.Media.Ocr). -->
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>DesktopHookService</AssemblyName>
+    <AssemblyTitle>DesktopHookService</AssemblyTitle>
+    <Product>DesktopHookService</Product>
+    <Description>DesktopHookService desktop client and workspace tools</Description>
+    <RootNamespace>DesktopHookService</RootNamespace>
+    <Version>2.0.0</Version>
+    <DefineConstants>$(DefineConstants);PUBLIC_RELEASE</DefineConstants>
+    <!-- Per-monitor DPI awareness, so screen snips line up on every monitor. -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Keep "dotnet publish -o bin\" output and saved chats out of the compiled sources. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);saved_chats\**;cache\**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" />
+    <None Update="settings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+    <!-- Holds the encryption key; not in Git. See appsettings.example.json. -->
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
+</Project>

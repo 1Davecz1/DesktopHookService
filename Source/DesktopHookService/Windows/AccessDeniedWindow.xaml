@@ -1,0 +1,14 @@
+<Window x:Class="DesktopHookService.AccessDeniedWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DesktopHookService"
+        Width="450" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
+        Background="{StaticResource WindowBg}" Foreground="{StaticResource Text}">
+    <StackPanel Margin="24">
+        <TextBlock Text="Access unavailable" FontSize="23" FontWeight="SemiBold" />
+        <TextBlock Margin="0,8,0,20" TextWrapping="Wrap"
+                   Text="This Windows account is not listed, or the installation’s allowed-users file is unavailable. Ask the installation owner to open Manage allowed users." />
+        <Button Content="Close" HorizontalAlignment="Right" MinWidth="88" MinHeight="34"
+                IsDefault="True" IsCancel="True" Click="CloseClick" />
+    </StackPanel>
+</Window>

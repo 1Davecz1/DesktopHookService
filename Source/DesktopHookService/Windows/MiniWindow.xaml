@@ -1,0 +1,23 @@
+<Window x:Class="DesktopHookService.MiniWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DesktopHookService (mini)" Width="400" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize"
+        AllowsTransparency="True" Background="Transparent" Topmost="True" FontFamily="{StaticResource UiFont}">
+    <Border Background="#2B3038" CornerRadius="18" BorderBrush="#4A5261" BorderThickness="1" Padding="14,10" Cursor="Hand"
+            MouseLeftButtonUp="Pill_Click">
+        <StackPanel>
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="✕" Style="{StaticResource SmallButton}" ToolTip="Close the app" Click="Close_Click"/>
+                <Button DockPanel.Dock="Right" Content="Expand" Style="{StaticResource SmallButton}" Margin="0,0,6,0" Click="Expand_Click"/>
+                <Ellipse x:Name="Dot" Width="10" Height="10" Fill="{StaticResource Red}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="StatusText" Text="Offline" Foreground="{StaticResource Text}" Margin="8,0,0,0" VerticalAlignment="Center" FontSize="12"/>
+            </DockPanel>
+            <TextBlock x:Name="Snippet" Foreground="#C9CED8" TextWrapping="Wrap" MaxHeight="54" TextTrimming="CharacterEllipsis"
+                       Margin="0,8,0,8" Text="Click here to open the full window."/>
+            <Border Background="#1F232A" CornerRadius="10" Padding="10,5">
+                <TextBox x:Name="Prompt" Background="Transparent" Foreground="{StaticResource Text}" CaretBrush="{StaticResource Text}"
+                         BorderThickness="0" MaxHeight="80" TextWrapping="Wrap" KeyDown="Prompt_KeyDown" ToolTip="Type and press Enter"/>
+            </Border>
+        </StackPanel>
+    </Border>
+</Window>

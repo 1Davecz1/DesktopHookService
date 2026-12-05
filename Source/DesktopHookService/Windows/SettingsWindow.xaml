@@ -1,0 +1,75 @@
+<Window x:Class="DesktopHookService.SettingsWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="DesktopHookService Settings" Width="530" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner" Background="{StaticResource WindowBg}" Foreground="{StaticResource Text}">
+ <DockPanel Margin="14">
+  <Button DockPanel.Dock="Bottom" Content="Done" HorizontalAlignment="Right" Padding="18,5" Margin="0,12,0,0" Click="DoneClick"/>
+  <TextBlock x:Name="Feedback" DockPanel.Dock="Bottom" Foreground="#FFBC77" TextWrapping="Wrap" Margin="0,8,0,0"/>
+  <TabControl Background="{StaticResource CardBg}" Foreground="{StaticResource Text}" BorderBrush="{StaticResource Line}">
+   <TabControl.Resources>
+    <Style TargetType="TabItem">
+     <Setter Property="Foreground" Value="{StaticResource Text}"/><Setter Property="Padding" Value="11,8"/>
+     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
+      <Border x:Name="Tab" Background="{StaticResource InputBg}" CornerRadius="7,7,0,0" Padding="{TemplateBinding Padding}">
+       <ContentPresenter ContentSource="Header"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsSelected" Value="True"><Setter TargetName="Tab" Property="Background" Value="{StaticResource Accent}"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tab" Property="Opacity" Value=".8"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="TextBox">
+     <Setter Property="Background" Value="{StaticResource InputBg}"/><Setter Property="Foreground" Value="{StaticResource Text}"/>
+     <Setter Property="BorderBrush" Value="{StaticResource Line}"/><Setter Property="CaretBrush" Value="{StaticResource Text}"/>
+     <Setter Property="Padding" Value="7,4"/>
+    </Style>
+   </TabControl.Resources>
+   <TabItem Header="Appearance">
+    <StackPanel Margin="16">
+     <CheckBox x:Name="Privacy" Content="Privacy Mode" Checked="OptionsChanged" Unchecked="OptionsChanged"/>
+     <TextBlock Text="Window title preset" Margin="0,14,0,4"/>
+     <ComboBox x:Name="Presets" SelectionChanged="OptionsChanged"/>
+     <TextBlock Text="Custom title (overrides preset when filled)" Margin="0,10,0,4"/>
+     <TextBox x:Name="CustomTitle" TextChanged="OptionsChanged" MaxLength="120"/>
+     <TextBlock Text="Boss Key target" Margin="0,14,0,4"/>
+     <ComboBox x:Name="BossTarget" SelectionChanged="OptionsChanged">
+      <ComboBoxItem Content="Working empty scratchpad"/><ComboBoxItem Content="Static C# editor view"/><ComboBoxItem Content="Instant minimize to tray"/>
+     </ComboBox>
+     <CheckBox x:Name="Tray" Content="Minimize or close to tray" Margin="0,14,0,4" Checked="OptionsChanged" Unchecked="OptionsChanged"/>
+     <CheckBox x:Name="ClickThrough" Content="Click-through HUD (restore from tray)" Checked="OptionsChanged" Unchecked="OptionsChanged"/>
+     <TextBlock Text="Window transparency" Margin="0,10,0,3"/>
+     <Slider x:Name="Transparency" Minimum="10" Maximum="90" IsSnapToTickEnabled="True" TickFrequency="1" ValueChanged="OptionsChanged"/>
+    </StackPanel>
+   </TabItem>
+   <TabItem Header="Hotkeys">
+    <StackPanel x:Name="HotkeyPanel" Margin="16">
+     <TextBlock Text="Click Rebind, then press a combination. Esc cancels." Margin="0,0,0,10"/>
+    </StackPanel>
+   </TabItem>
+   <TabItem Header="Clipboard &amp; Attachments">
+    <StackPanel Margin="16">
+     <CheckBox x:Name="chkAutoCaptureClipboard" Content="Auto-capture Clipboard Content" Checked="OptionsChanged" Unchecked="OptionsChanged"/>
+     <StackPanel x:Name="ClipboardHotkeyPanel" Margin="0,3,0,3"/>
+     <TextBlock Text="Copying prepares a draft. Pressing your hotkey sends the current clipboard text immediately." TextWrapping="Wrap" Margin="0,6,0,15"/>
+     <CheckBox x:Name="AutoFallback" Content="Use a fallback when CLI quota is exhausted" Checked="OptionsChanged" Unchecked="OptionsChanged"/>
+     <CheckBox x:Name="GeminiFallback" Content="Use Gemini for quota fallback" Margin="14,0,0,10" Checked="OptionsChanged" Unchecked="OptionsChanged"/>
+     <CheckBox x:Name="Knowledge" Content="Include DesktopHookService help when I ask about the app" Checked="OptionsChanged" Unchecked="OptionsChanged"/>
+    </StackPanel>
+   </TabItem>
+   <TabItem Header="Chats">
+    <StackPanel Margin="16">
+     <CheckBox x:Name="TemporaryChats" Content="Make new chats temporary" Checked="OptionsChanged" Unchecked="OptionsChanged"/>
+     <TextBlock Text="Temporary chats disappear when you exit the app. Closing to the tray keeps them open. HomeServer uses the relay queue to send messages, and providers may retain them." TextWrapping="Wrap" Margin="0,8,0,0"/>
+     <TextBlock Text="If a saved chat is open, sending a message starts a new temporary chat." TextWrapping="Wrap" Margin="0,8,0,0"/>
+    </StackPanel>
+   </TabItem>
+   <TabItem Header="Panic Flush">
+    <StackPanel Margin="16">
+     <CheckBox x:Name="History" Content="Clear Local History Log (history.json)" Checked="OptionsChanged" Unchecked="OptionsChanged"/>
+     <CheckBox x:Name="Payloads" Content="Delete Pending Payload Files in Data\in &amp; Data\out" Margin="0,8" Checked="OptionsChanged" Unchecked="OptionsChanged"/>
+     <CheckBox x:Name="CloseClient" Content="Instantly Close DesktopHookService Process" Checked="OptionsChanged" Unchecked="OptionsChanged"/>
+     <TextBlock Text="Payload cleanup affects this session’s requests. It cannot stop work already picked up by HomeServer." TextWrapping="Wrap" Margin="0,12,0,0"/>
+    </StackPanel>
+   </TabItem>
+  </TabControl>
+ </DockPanel>
+</Window>

@@ -1,0 +1,431 @@
+<Window x:Class="DesktopHookService.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DesktopHookService" Height="760" Width="1180" MinWidth="820" MinHeight="520"
+        Background="{StaticResource WindowBg}" UseLayoutRounding="True" SnapsToDevicePixels="True" FontFamily="{StaticResource UiFont}"
+        AllowDrop="True" PreviewDrop="Window_Drop" PreviewDragOver="Window_DragOver">
+    <Window.Resources>
+        <!-- Right-click menu of a saved chat (also opens with Shift+F10 / the menu key). -->
+        <ContextMenu x:Key="ChatMenu">
+            <MenuItem Header="{Binding PinMenuText}" Click="PinChat_Click"/>
+            <MenuItem Header="Rename Chat" Click="RenameChat_Click"/>
+            <MenuItem Header="Delete Chat" Click="DeleteChat_Click"/>
+        </ContextMenu>
+        <Style x:Key="ChatRow" TargetType="ListBoxItem" BasedOn="{StaticResource ChatListItem}">
+            <Setter Property="ContextMenu" Value="{StaticResource ChatMenu}"/>
+        </Style>
+    </Window.Resources>
+    <DockPanel>
+     <Border DockPanel.Dock="Top" Background="{StaticResource HeaderBg}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="14,8">
+      <WrapPanel>
+       <Button Content="Workspace ▾" Click="WorkspaceClick" Style="{StaticResource FlatButton}" Margin="0,0,7,0">
+        <Button.ContextMenu><ContextMenu>
+         <MenuItem Header="Toggle Boss Key view" Click="FocusClick"/>
+
+         <MenuItem Header="Hide in tray now" Click="TrayClick"/>
+        </ContextMenu></Button.ContextMenu>
+       </Button>
+       <ComboBox x:Name="ProjectPicker" Width="170" Margin="0,0,6,0" AutomationProperties.Name="Project"
+                 DisplayMemberPath="Name" SelectionChanged="ProjectPicker_Changed"/>
+       <Button Content="Project ▾" Click="ProjectMenu_Click" Style="{StaticResource FlatButton}" Margin="0,0,8,0"/>
+       <Button Content="Models…" Click="Models_Click" Style="{StaticResource FlatButton}" Margin="0,0,8,0"/>
+       <Button Content="Settings" Click="SettingsClick" Style="{StaticResource FlatButton}" Margin="0,0,8,0"/>
+       <Button Content="Files" Click="FilesClick" Style="{StaticResource FlatButton}" Margin="0,0,8,0"/>
+       <Button Content="History sidebar" Click="SidebarClick" Style="{StaticResource FlatButton}" Margin="0,0,8,0"/>
+      </WrapPanel>
+     </Border>
+     <Grid>
+     <Grid x:Name="ChatWorkspace" Background="{StaticResource WindowBg}">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="250"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ================= Sidebar ================= -->
+        <Border x:Name="ChatSidebarBorder" Grid.Column="0" Background="{StaticResource SidebarBg}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+        <DockPanel x:Name="ChatSidebar" SizeChanged="ResizeSidebarPip" Background="{StaticResource SidebarBg}">
+            <StackPanel DockPanel.Dock="Top" Margin="14,16,14,6">
+                <TextBlock Text="DesktopHookService" Foreground="{StaticResource Text}" FontSize="17" FontWeight="SemiBold" Margin="2,1,0,15"/>
+                <Button x:Name="NewChatButton" Content="+  New Chat" Style="{StaticResource PrimaryButton}"
+                        HorizontalContentAlignment="Left" Click="NewChat_Click"/>
+                <Border Background="{StaticResource InputBg}" CornerRadius="6" Margin="0,12,0,0" Padding="8,0">
+                    <DockPanel>
+                        <TextBlock Text="🔍" Foreground="{StaticResource SubtleText}" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <Grid>
+                            <TextBlock x:Name="ChatFilterHint" Text="Search chats" Foreground="{StaticResource SubtleText}"
+                                       VerticalAlignment="Center" Margin="3,0,0,0" IsHitTestVisible="False"/>
+                            <TextBox x:Name="ChatFilterBox" Background="Transparent" Foreground="{StaticResource Text}"
+                                     CaretBrush="{StaticResource Text}" BorderThickness="0" Padding="0,6" TextChanged="ChatFilter_Changed"/>
+                        </Grid>
+                    </DockPanel>
+                </Border>
+                <TextBlock Text="SAVED CHATS" Foreground="{StaticResource SubtleText}" FontSize="11" Margin="4,14,0,4"/>
+                <TextBlock x:Name="NoMatchText" Text="No chats match." Foreground="{StaticResource SubtleText}" Margin="4,2,0,0" Visibility="Collapsed"/>
+            </StackPanel>
+
+            <!-- Status card -->
+            <Border DockPanel.Dock="Bottom" Background="{StaticResource CardBg}" CornerRadius="8" Margin="12" Padding="12,10">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <Ellipse x:Name="WatcherDot" Width="10" Height="10" Fill="{StaticResource Red}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="WatcherText" Text="Offline" Foreground="{StaticResource Text}" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock x:Name="WatcherHealthText" Foreground="{StaticResource SubtleText}" FontSize="11" TextWrapping="Wrap" Visibility="Collapsed" Margin="0,0,0,8"/>
+                    <Grid Margin="0,0,0,4">
+                        <TextBlock Text="Claude CLI" Foreground="{StaticResource SubtleText}"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Ellipse x:Name="ClaudeDot" Width="8" Height="8" Fill="{StaticResource Idle}" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="ClaudeText" Text="Unknown" Foreground="{StaticResource Text}" Margin="6,0,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                    <Grid Margin="0,0,0,10">
+                        <TextBlock Text="Codex CLI" Foreground="{StaticResource SubtleText}"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                            <Ellipse x:Name="CodexDot" Width="8" Height="8" Fill="{StaticResource Idle}" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="CodexText" Text="Unknown" Foreground="{StaticResource Text}" Margin="6,0,0,0"/>
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel Margin="0,0,0,10" ToolTip="Estimate: about 4 characters per token. HomeServer replays at most the last 20 messages.">
+                        <DockPanel>
+                            <TextBlock x:Name="ContextPercent" DockPanel.Dock="Right" Text="0%" Foreground="{StaticResource Text}" FontSize="11"/>
+                            <TextBlock x:Name="ContextText" Text="Context: 0 / 128k tokens" Foreground="{StaticResource SubtleText}" FontSize="11"/>
+                        </DockPanel>
+                        <ProgressBar x:Name="ContextBar" Height="5" Margin="0,4,0,0" Maximum="100" BorderThickness="0" Background="#222222"/>
+                    </StackPanel>
+                    <Button Content="Analytics &amp; Quota" Style="{StaticResource FlatButton}" Click="Usage_Click"/>
+                </StackPanel>
+            </Border>
+
+            <Border x:Name="SidebarPipHost" DockPanel.Dock="Bottom" Visibility="Collapsed" HorizontalAlignment="Center"/>
+
+            <ListBox x:Name="ChatList" Background="Transparent" BorderThickness="0" Margin="8,0" Style="{StaticResource DarkList}"
+                     ItemContainerStyle="{StaticResource ChatRow}" SelectionChanged="ChatList_SelectionChanged"
+                     HorizontalContentAlignment="Stretch"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel>
+                            <TextBlock Foreground="{StaticResource Text}" TextTrimming="CharacterEllipsis">
+                                <Run Text="{Binding PinMark, Mode=OneWay}"/><Run Text="{Binding Title, Mode=OneWay}"/>
+                            </TextBlock>
+                            <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource SubtleText}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+        </Border>
+
+        <!-- ================= Chat area ================= -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition x:Name="ConsoleRow" Height="0"/>
+            </Grid.RowDefinitions>
+
+            <!-- Header with the model switch -->
+            <Border Grid.Row="0" Background="{StaticResource HeaderBg}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="22,11">
+                <DockPanel>
+                    <Button x:Name="BtnNewChat" DockPanel.Dock="Right" Content="+ New Chat" Style="{StaticResource FlatButton}"
+                            Click="NewChat_Click" ToolTip="Start a fresh conversation (new session, new memory)"/>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,10,0">
+                        <Button Content="Study" Style="{StaticResource FlatButton}" Margin="0,0,6,0" Click="Study_Click"
+                                ToolTip="Flashcards and quizzes from this chat or your notes"/>
+                        <Button Content="History" Style="{StaticResource FlatButton}" Margin="0,0,6,0" Click="History_Click"
+                                ToolTip="Search past answers (works offline)"/>
+                        <Button Content="Mini" Style="{StaticResource FlatButton}" Margin="0,0,6,0" Click="Mini_Click"
+                                ToolTip="Switch to the floating mini-widget"/>
+                        <Button Content="?" Width="34" Style="{StaticResource FlatButton}" HorizontalContentAlignment="Center"
+                                Click="Help_Click" ToolTip="Help &amp; Quick-Guide"/>
+                    </StackPanel>
+                    <TextBlock x:Name="ChatTitle" Text="New chat" Foreground="{StaticResource Text}" FontSize="16" FontWeight="SemiBold"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+            </Border>
+
+            <!-- Messages -->
+            <ScrollViewer x:Name="MessagesScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" ScrollChanged="Messages_ScrollChanged">
+                <Grid MaxWidth="920" Margin="24,12">
+                    <StackPanel x:Name="EmptyHint" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="390" Margin="20">
+                        <Border x:Name="WelcomePipHost">
+                        <Grid x:Name="PipArea" Loaded="PipLoaded" Width="106" Height="92" HorizontalAlignment="Center" Margin="0,0,0,10"
+                              Background="Transparent" IsVisibleChanged="PipVisibilityChanged"
+                              MouseEnter="PipPointerChanged" MouseLeave="PipPointerChanged" MouseLeftButtonDown="OnMascotClicked">
+                            <Ellipse Width="59" Height="9" VerticalAlignment="Bottom" Margin="0,0,0,3" Fill="#191C32"/>
+                            <Canvas x:Name="PipBodyCanvas" Width="96" Height="88" RenderTransformOrigin=".5,.65" IsHitTestVisible="False">
+                                <Canvas.RenderTransform>
+                                    <TransformGroup>
+                                        <ScaleTransform x:Name="PipClickScale"/><RotateTransform x:Name="PipClickTurn"/><TranslateTransform x:Name="PipClickShake"/><RotateTransform x:Name="PipTilt"/>
+                                        <RotateTransform x:Name="PipStatusTilt"/><TranslateTransform x:Name="PipHiccup"/><RotateTransform x:Name="PipSkitTilt"/><TranslateTransform x:Name="PipLift"/><TranslateTransform x:Name="PipLean"/>
+                                    </TransformGroup>
+                                </Canvas.RenderTransform>
+                                <Rectangle Canvas.Left="35" Canvas.Top="72" Width="10" Height="9" RadiusX="4" RadiusY="4" Fill="#8798E1"/>
+                                <Rectangle Canvas.Left="51" Canvas.Top="72" Width="10" Height="9" RadiusX="4" RadiusY="4" Fill="#8798E1"/>
+                                <Rectangle Canvas.Left="29" Canvas.Top="56" Width="38" Height="22" RadiusX="10" RadiusY="10" Fill="#596CB6"/>
+                                <Path x:Name="PipChest" Data="M 43,66 L 46,68.5 L 43,71 M 50,71 H 54" Stroke="#D5DFFF" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <Path Data="M 48,27 Q 48,14 56,10" Stroke="#9CACF2" StrokeThickness="3" StrokeStartLineCap="Round"/>
+                                <Ellipse x:Name="PipAntenna" Canvas.Left="51" Canvas.Top="4" Width="12" Height="12" Fill="#FFC5A8"/>
+                                <Ellipse Canvas.Left="53" Canvas.Top="5" Width="4" Height="4" Fill="#FFF1E9"/>
+                                <Rectangle Canvas.Left="15" Canvas.Top="33" Width="13" Height="22" RadiusX="6" RadiusY="6" Fill="#7889D0"/>
+                                <Rectangle Canvas.Left="68" Canvas.Top="33" Width="13" Height="22" RadiusX="6" RadiusY="6" Fill="#7889D0"/>
+                                <Rectangle Canvas.Left="21" Canvas.Top="22" Width="54" Height="41" RadiusX="15" RadiusY="15" Stroke="#C0CDFF" StrokeThickness="1.2">
+                                    <Rectangle.Fill>
+                                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                            <GradientStop Color="#DEE5FF" Offset="0"/>
+                                            <GradientStop Color="#9EAEF3" Offset="1"/>
+                                        </LinearGradientBrush>
+                                    </Rectangle.Fill>
+                                </Rectangle>
+                                <Rectangle x:Name="PipFaceplate" Canvas.Left="27" Canvas.Top="28" Width="42" Height="27" RadiusX="10" RadiusY="10" Fill="#262D54"/>
+                                <Canvas Canvas.Left="32" Canvas.Top="34" Width="32" Height="13" RenderTransformOrigin=".5,.5">
+                                    <Canvas.RenderTransform><ScaleTransform x:Name="PipBlink"/></Canvas.RenderTransform>
+                                    <Rectangle x:Name="PipLeftEye" RenderTransformOrigin=".5,.5" Canvas.Left="4" Canvas.Top="1" Width="5" Height="10" RadiusX="2.5" RadiusY="2.5" Fill="#D5F9FF"/>
+                                    <Rectangle x:Name="PipRightEye" RenderTransformOrigin=".5,.5" Canvas.Left="23" Canvas.Top="1" Width="5" Height="10" RadiusX="2.5" RadiusY="2.5" Fill="#D5F9FF"/>
+                                </Canvas>
+                                <Ellipse Canvas.Left="32" Canvas.Top="45" Width="5" Height="2.5" Fill="#EF9AB8"/>
+                                <Ellipse Canvas.Left="59" Canvas.Top="45" Width="5" Height="2.5" Fill="#EF9AB8"/>
+                                <Path x:Name="PipSmile" Data="M 45,46 Q 48,49 51,46" Stroke="#B8CBFF" StrokeThickness="1.3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                <Path x:Name="PipHiccupEyes" Data="M 35,34 L 42,38 L 35,42 M 61,34 L 54,38 L 61,42" Stroke="#D5F9FF" StrokeThickness="1.5" Opacity="0"/>
+                                <Canvas x:Name="PipDesk" Width="96" Height="88" Visibility="Collapsed" RenderTransformOrigin=".5,.84">
+                                    <Canvas.RenderTransform><ScaleTransform x:Name="PipDeskScale"/></Canvas.RenderTransform>
+                                    <Path Data="M 24,74 H 74 L 78,78 H 20 Z" Fill="#435586" Stroke="#94A7DE" StrokeThickness="1"/>
+                                    <Path Data="M 31,56 H 67 L 63,70 H 35 Z" Fill="#24385E" Stroke="#95D5FF" StrokeThickness="1.3"/>
+                                    <Path Data="M 41,61 L 38,64 L 41,67 M 45,67 H 51 M 56,61 L 59,64 L 56,67" Stroke="#9DE4FF" StrokeThickness="1.1"/>
+                                    <Rectangle Canvas.Left="34" Canvas.Top="70" Width="30" Height="3" RadiusX="1" RadiusY="1" Fill="#A9BDFF"/>
+                                    <Ellipse x:Name="PipDeskLeft" Canvas.Left="32" Canvas.Top="70" Width="7" Height="5" Fill="#B7C7FA"/>
+                                    <Ellipse x:Name="PipDeskRight" Canvas.Left="58" Canvas.Top="70" Width="7" Height="5" Fill="#B7C7FA"/>
+                                </Canvas>
+                                <Canvas x:Name="PipErrorArt" Width="96" Height="88" Visibility="Collapsed">
+                                    <Path Data="M 60,77 L 69,65 L 69,60 L 72,57 L 73,63 L 77,64 L 81,60 L 81,65 L 77,70 L 73,70 L 64,80 Z" Fill="#FF7A83"/>
+                                    <Path x:Name="PipErrorSpark" Data="M 79,76 L 82,79 L 85,76 L 82,73 Z" Fill="#FFD599"/>
+                                </Canvas>
+                                <Canvas x:Name="PipOfflineArt" Width="96" Height="88" Visibility="Collapsed">
+                                    <Path Data="M 25,24 Q 25,11 44,9 Q 62,10 65,24 Z M 22,24 H 68 V 28 H 22 Z" Fill="#FFD46A" Stroke="#D19E45"/>
+                                    <Path Data="M 70,76 V 56 M 70,57 H 83 L 78,61 L 83,65 H 70" Stroke="#FFD46A" StrokeThickness="2"/>
+                                </Canvas>
+                                <Canvas x:Name="PipProps" Width="96" Height="88" IsHitTestVisible="False"/>
+                                <Border x:Name="PipFaceDisplay" Canvas.Left="28" Canvas.Top="29" Width="40" Height="25"
+                                        Background="#20274B" CornerRadius="9" Visibility="Collapsed">
+                                    <TextBlock x:Name="PipFaceText" FontFamily="Consolas" FontSize="10" FontWeight="Bold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"/>
+                                </Border>
+                                <Canvas x:Name="PipClickEffects" Width="96" Height="88" IsHitTestVisible="False"/>
+                            </Canvas>
+                        </Grid>
+                        </Border>
+                        <TextBlock Text="What are you working on?" Foreground="{StaticResource Text}" FontSize="26"
+                                   FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
+                        <TextBlock Text="Ask about code, attach a file, or open a project to bring your workspace into the conversation."
+                                   Foreground="{StaticResource SubtleText}" FontSize="13" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    </StackPanel>
+                    <StackPanel x:Name="MessagesPanel"/>
+                </Grid>
+            </ScrollViewer>
+
+            <Button x:Name="LatestBadge" Grid.Row="1" Content="Latest ↓" Visibility="Collapsed" Click="LatestClick"
+                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,25,14"
+                    Style="{StaticResource PrimaryButton}"/>
+            <!-- Input -->
+            <StackPanel Grid.Row="2" Margin="24,4,24,14" MaxWidth="920">
+                <Border x:Name="AlertBanner" Visibility="Collapsed" CornerRadius="8" BorderThickness="1" Padding="12,8" Margin="0,0,0,8">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Dismiss" Style="{StaticResource SmallButton}" VerticalAlignment="Top" Click="CloseAlert_Click"/>
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock x:Name="AlertTitle" Foreground="{StaticResource Text}" FontWeight="Bold"/>
+                            <TextBlock x:Name="AlertText" Foreground="{StaticResource Text}" TextWrapping="Wrap" FontSize="12"/>
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+                <!-- Input card: the text on top, one toolbar under it -->
+                <Border AllowDrop="True" Background="{StaticResource InputBg}" BorderThickness="1" CornerRadius="16" Padding="12,10">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+                            <Style.Triggers>
+                                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                    <Setter Property="BorderBrush" Value="#638BC8"/>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel>
+                        <WrapPanel x:Name="AttachmentsPanel" Margin="0,0,0,4"/>
+                        <TextBox x:Name="InputBox" MinHeight="46" MaxHeight="200" Margin="2,0,2,8" Padding="3,5" AutomationProperties.Name="Message"
+                                 AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                                 Background="Transparent" Foreground="{StaticResource Text}" CaretBrush="{StaticResource Text}"
+                                 BorderThickness="0" FontSize="14" PreviewKeyDown="InputBox_PreviewKeyDown" TextChanged="InputBox_TextChanged"/>
+                        <DockPanel>
+                            <Border DockPanel.Dock="Top" Background="{StaticResource Line}" Height="1" Margin="0,0,0,9"/>
+                            <Button x:Name="StopRequestButton" DockPanel.Dock="Right" Content="Stop" Visibility="Collapsed"
+                                    IsEnabled="False" Style="{StaticResource FlatButton}" VerticalAlignment="Bottom"
+                                    Margin="8,0,0,0" Click="StopRequest_Click"/>
+                            <Button x:Name="SendButton" DockPanel.Dock="Right" Content="Send" Style="{StaticResource PrimaryButton}"
+                                    VerticalAlignment="Bottom" Margin="8,0,0,0" Click="Send_Click"/>
+                            <CheckBox x:Name="NoContext" DockPanel.Dock="Right" Content="No context"
+                                      VerticalAlignment="Center" Margin="8,0,0,0"
+                                      ToolTip="Next send only: omit earlier messages and app help. Current attachments still go with your prompt."/>
+                            <TextBlock x:Name="lblTokenCount" DockPanel.Dock="Right" Text="~0 tokens" Foreground="{StaticResource SubtleText}"
+                                       FontSize="11" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                            <WrapPanel>
+                                <Button x:Name="ConsoleToggle" Style="{StaticResource FlatButton}" MinWidth="32" Padding="7,5"
+                                        Margin="0,0,6,4" ToolTip="Toggle App Console" AutomationProperties.Name="Toggle App Console"
+                                        Click="AppConsole_Click">
+                                    <Path Width="16" Height="14" Stretch="Uniform" StrokeThickness="1.25"
+                                          Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          Data="M 2,1.5 H 14 Q 15,1.5 15,2.5 V 11.5 Q 15,12.5 14,12.5 H 2 Q 1,12.5 1,11.5 V 2.5 Q 1,1.5 2,1.5 Z M 4,4.5 L 6.5,7 L 4,9.5 M 8.5,9.5 H 11.5"/>
+                                </Button>
+                                <Button Content="Attach" Style="{StaticResource FlatButton}" Margin="0,0,6,4" ToolTip="Attach images or text files" Click="AttachImage_Click"/>
+                                <Button Content="Snip" Style="{StaticResource FlatButton}" Margin="0,0,10,4" ToolTip="Read text from the screen (Alt+S)" Click="Snip_Click"/>
+                                <ComboBox x:Name="CmbProvider" MinWidth="120" Margin="0,0,6,4" SelectedIndex="0" SelectionChanged="CmbProvider_Changed"
+                                          AutomationProperties.Name="Provider">
+                                    <ComboBoxItem Tag="claude" Content="Claude Code"/>
+                                    <ComboBoxItem Tag="codex" Content="Codex"/>
+                                    <ComboBoxItem x:Name="GeminiProvider" Tag="gemini" Content="Gemini" IsEnabled="False"
+                                                  ToolTip="Requires a Gemini API key on HomeServer" ToolTipService.ShowOnDisabled="True"/>
+                                    <ComboBoxItem x:Name="GroqProvider" Tag="groq" Content="Groq" IsEnabled="False"
+                                                  ToolTip="Text only. Requires a Groq API key on HomeServer" ToolTipService.ShowOnDisabled="True"/>
+                                </ComboBox>
+                                <ComboBox x:Name="CmbModel" MinWidth="130" Margin="0,0,6,4" SelectionChanged="CmbModel_Changed" AutomationProperties.Name="Model"/>
+                                <ComboBox x:Name="CmbEffort" MinWidth="90" Margin="0,0,6,4" SelectedIndex="1" SelectionChanged="CmbEffort_Changed"
+                                          AutomationProperties.Name="Reasoning effort" ToolTip="Reasoning effort: lower uses fewer tokens">
+                                    <ComboBoxItem Tag="low" Content="Low"/>
+                                    <ComboBoxItem Tag="medium" Content="Medium"/>
+                                    <ComboBoxItem Tag="high" Content="High"/>
+                                </ComboBox>
+                                <ComboBox x:Name="CmbMaxTokens" MinWidth="150" Margin="0,0,0,4" SelectedIndex="0" SelectionChanged="CmbMaxTokens_Changed"
+                                          AutomationProperties.Name="Output limit" ToolTip="Asks the model for a short or a detailed answer">
+                                    <ComboBoxItem Tag="300" Content="Concise (300 tokens)"/>
+                                    <ComboBoxItem Tag="2000" Content="Detailed (2000 tokens)"/>
+                                </ComboBox>
+                            </WrapPanel>
+                        </DockPanel>
+                    </StackPanel>
+                </Border>
+                <TextBlock x:Name="HintText" Text="Enter to send  ·  Shift+Enter for a new line  ·  Ctrl+V pastes an image  ·  Alt+S reads screen text"
+                           Foreground="{StaticResource SubtleText}" FontSize="11" Margin="4,6,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <Thumb x:Name="ConsoleSplitter" Grid.Row="3" Visibility="Collapsed" Height="6" Cursor="SizeNS" DragDelta="ResizeConsole"
+                   Background="{StaticResource Line}" AutomationProperties.Name="Resize App Console">
+                <Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="{TemplateBinding Background}"/></ControlTemplate></Thumb.Template>
+            </Thumb>
+            <Border x:Name="ConsolePanel" Grid.Row="4" Visibility="Collapsed" Background="#101218" Padding="14,8,14,12">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button DockPanel.Dock="Right" Content="Hide" Click="HideConsole_Click" Style="{StaticResource SmallButton}"/>
+                        <TextBlock Text="App Console" Foreground="{StaticResource Text}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" Background="{StaticResource InputBg}">
+                        <TextBlock DockPanel.Dock="Left" Text="&gt;" Foreground="#A7CBFF" FontFamily="Consolas" FontSize="14" Margin="10,0,2,0" VerticalAlignment="Center"/>
+                        <TextBox x:Name="ConsoleInput" AutomationProperties.Name="App Console command" MaxLength="512"
+                                 PreviewKeyDown="ConsoleInput_KeyDown" Background="Transparent" BorderThickness="0"
+                                 Foreground="{StaticResource Text}" CaretBrush="{StaticResource Text}" FontFamily="Consolas" FontSize="13" Padding="6,7"/>
+                    </DockPanel>
+                    <TextBox x:Name="ConsoleOutput" AutomationProperties.Name="App Console output" IsReadOnly="True"
+                             Background="Transparent" BorderThickness="0" Foreground="#DFE5F0" FontFamily="Consolas" FontSize="13"
+                             TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="3,0"/>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- ================= Offline history search ================= -->
+        <Grid x:Name="HistoryOverlay" Grid.ColumnSpan="2" Background="#B0000000" Visibility="Collapsed">
+            <Border Background="{StaticResource HeaderBg}" CornerRadius="12" MaxWidth="760" Margin="40" Padding="22,18"
+                    BorderBrush="{StaticResource Line}" BorderThickness="1">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top">
+                        <Button DockPanel.Dock="Right" Content="Close" Style="{StaticResource FlatButton}" Click="CloseHistory_Click"/>
+                        <TextBlock Text="Answer history (stored on this PC)" Foreground="{StaticResource Text}" FontSize="18" FontWeight="Bold"
+                                   VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <TextBox x:Name="HistorySearch" DockPanel.Dock="Top" Margin="0,12" Padding="10,7" Background="{StaticResource InputBg}"
+                             Foreground="{StaticResource Text}" CaretBrush="{StaticResource Text}" BorderThickness="0"
+                             TextChanged="HistorySearch_Changed"/>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="HistoryResults"/>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- ================= Help & Quick-Guide (slides in from the right) ================= -->
+        <Grid x:Name="HelpOverlay" Grid.ColumnSpan="2" Background="#90000000" Visibility="Collapsed" MouseDown="HelpOverlay_MouseDown">
+            <Border Background="{StaticResource HeaderBg}" Width="430" HorizontalAlignment="Right" Padding="20,16"
+                    BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" MouseDown="UsageCard_MouseDown">
+                <Border.RenderTransform>
+                    <TranslateTransform x:Name="HelpSlide"/>
+                </Border.RenderTransform>
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                        <Button DockPanel.Dock="Right" Content="Close" Style="{StaticResource FlatButton}" Click="CloseHelp_Click"/>
+                        <TextBlock Text="Help &amp; Quick-Guide" Foreground="{StaticResource Text}" FontSize="18" FontWeight="Bold"
+                                   VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="HelpItems"/>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
+
+        <!-- ================= Usage & Quota panel ================= -->
+        <Grid x:Name="UsageOverlay" Grid.ColumnSpan="2" Background="#B0000000" Visibility="Collapsed" MouseDown="UsageOverlay_MouseDown">
+            <Border Background="{StaticResource HeaderBg}" CornerRadius="16" Width="680" Padding="22,18"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" BorderBrush="{StaticResource Line}" BorderThickness="1"
+                    MouseDown="UsageCard_MouseDown">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,4">
+                        <Button DockPanel.Dock="Right" Content="Close" Style="{StaticResource FlatButton}" Click="CloseUsage_Click"/>
+                        <Button DockPanel.Dock="Right" Content="Refresh" Style="{StaticResource FlatButton}" Margin="0,0,8,0" Click="RefreshUsage_Click"/>
+                        <TextBlock Text="Analytics &amp; Quota" Foreground="{StaticResource Text}" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
+                    </DockPanel>
+                    <Border Background="{StaticResource CardBg}" CornerRadius="10" Padding="14" Margin="0,8,0,12">
+                        <StackPanel>
+                            <TextBlock Text="Lifetime activity" FontWeight="SemiBold" Foreground="{StaticResource Text}"/>
+                            <TextBlock x:Name="LifetimeSummary" TextWrapping="Wrap" Foreground="{StaticResource Text}" Margin="0,6,0,0"/>
+                            <Button Content="Daily breakdown…" Click="DailyUsage_Click" HorizontalAlignment="Left" Margin="0,8,0,0"/>
+                            <TextBlock x:Name="LifetimeModels" TextWrapping="Wrap" Foreground="{StaticResource SubtleText}" Margin="0,5,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="UsageDate" Foreground="{StaticResource SubtleText}" FontSize="12" Margin="0,0,0,14"/>
+                    <UniformGrid Columns="2">
+                        <Border Background="{StaticResource CardBg}" CornerRadius="10" Padding="14" Margin="0,0,8,0">
+                            <StackPanel x:Name="ClaudeUsagePanel"/>
+                        </Border>
+                        <Border Background="{StaticResource CardBg}" CornerRadius="10" Padding="14" Margin="8,0,0,0">
+                            <StackPanel x:Name="CodexUsagePanel"/>
+                        </Border>
+                    </UniformGrid>
+                    <TextBlock Foreground="{StaticResource SubtleText}" FontSize="11" TextWrapping="Wrap" Margin="0,14,0,0"
+                               Text="Counts come from the token usage each CLI reports after every answer sent through HomeServer today. The CLIs don't report how much quota is left, so the status shows the last result: OK, Limit reached, or Not logged in."/>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+     <DockPanel x:Name="Editor" Visibility="Collapsed" Background="#1E1E1E">
+      <Border DockPanel.Dock="Top" Background="#2C2C2C" Padding="20,10"><TextBlock Foreground="White" FontSize="18" Text="DesktopHookService Scratchpad"/></Border>
+      <Menu DockPanel.Dock="Top">
+       <MenuItem Header="_File"><MenuItem Header="_New" Click="ScratchNew"/><MenuItem Header="_Save as…" Click="ScratchSave"/></MenuItem>
+       <MenuItem Header="_Edit"><MenuItem Header="_Undo" Command="ApplicationCommands.Undo" CommandTarget="{Binding ElementName=Scratch}"/><MenuItem Header="_Copy" Command="ApplicationCommands.Copy" CommandTarget="{Binding ElementName=Scratch}"/><MenuItem Header="_Paste" Command="ApplicationCommands.Paste" CommandTarget="{Binding ElementName=Scratch}"/></MenuItem>
+       <MenuItem Header="F_ormat"><MenuItem Header="Word wrap" IsCheckable="True" IsChecked="True" Click="ScratchWrap"/></MenuItem>
+       <MenuItem Header="_View"><MenuItem Header="Return to chat" Click="FocusClick"/></MenuItem>
+      </Menu>
+      <Border DockPanel.Dock="Bottom" Background="#2C2C2C" Padding="12,6"><TextBlock x:Name="ScratchStatus" Foreground="#E0E0E0" Text="0 characters · Plain text"/></Border>
+      <TextBox x:Name="Scratch" AcceptsTab="True" AcceptsReturn="True" TextWrapping="Wrap" Background="#252525" Foreground="#E0E0E0" CaretBrush="White" FontFamily="Consolas" FontSize="15" Padding="18" BorderThickness="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextChanged="ScratchChanged"/>
+     </DockPanel>
+     <DockPanel x:Name="CodeCover" Visibility="Collapsed" Background="#1E1E1E">
+      <Border DockPanel.Dock="Top" Background="#322944" Padding="22,11"><TextBlock Text="DesktopHookService · C# Workspace" Foreground="White" FontWeight="SemiBold"/></Border>
+      <Button DockPanel.Dock="Bottom" Content="Return to chat" Click="FocusClick" Style="{StaticResource FlatButton}" Margin="12"/>
+      <Border DockPanel.Dock="Right" Background="#2C2C2C" Width="195" Padding="12"><TextBlock Foreground="#EEEEEE" Text="Workspace&#10;  ›  Example.cs"/></Border>
+      <TextBlock FontFamily="Consolas" FontSize="15" Foreground="#C8DCE8" Padding="22"
+                 Text="using System;&#10;&#10;namespace Example;&#10;&#10;class Program&#10;{&#10;    static void Main()&#10;    {&#10;        Console.WriteLine(&quot;Hello, world!&quot;);&#10;    }&#10;}"/>
+     </DockPanel>
+     <Border x:Name="DropOverlay" Panel.ZIndex="30" Visibility="Collapsed" IsHitTestVisible="False"
+             Background="#D9202023" BorderBrush="{StaticResource Accent}" BorderThickness="2" CornerRadius="16" Margin="24">
+        <TextBlock Text="Drop files here to attach..." Foreground="{StaticResource Text}" FontSize="24"
+                   FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Border></Grid></DockPanel>
+</Window>
