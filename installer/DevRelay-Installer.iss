@@ -101,7 +101,7 @@ begin
     'X:\Data is the shared queue. The client installs on C:. To run the client from X:, copy DesktopHookClient there manually after Setup.', False, '');
   QueuePage.Add('Data folder:');
   if DirExists('X:\') then QueuePage.Values[0] := 'X:\Data'
-  else QueuePage.Values[0] := ExpandConstant('{app}\Data');
+  else QueuePage.Values[0] := 'C:\ClaudeCode\DevRelay\Data';
   UsersPage := CreateCustomPage(QueuePage.ID, 'Allowed Windows users',
     'Choose who may open the desktop app. You can change this list after setup.');
   Accounts := TNewListBox.Create(UsersPage.Surface);
@@ -168,8 +168,8 @@ begin
     Args := Args + ' -CheckServer -ServerPath "' + ExpandConstant('{app}\HomeServer') + '"';
   if WizardIsComponentSelected('client') then
     Args := Args + ' -CheckClient -ClientPath "' + ExpandConstant('{localappdata}\DesktopHookClient') + '"';
-  if not Exec(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
-    Args, '', SW_HIDE, ewWaitUntilTerminated, ExitCode) then
+  if not ExecAndLogOutput(ExpandConstant('{sysnative}\WindowsPowerShell\v1.0\powershell.exe'),
+    Args, '', SW_HIDE, ewWaitUntilTerminated, ExitCode, nil) then
   begin
     Result := 'Windows could not run the prerequisite checks.';
     exit;

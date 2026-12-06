@@ -4,18 +4,20 @@ param([switch]$CheckServer, [switch]$CheckClient,
 $ErrorActionPreference = 'Stop'
 $directory = $ClientPath
 $current = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-$trusted = @($current, 'S-1-5-18', 'S-1-5-32-544')
-try {
-    $installerOwner = [Security.Principal.NTAccount]::new('NT SERVICE', 'TrustedInstaller')
-    $trusted += $installerOwner.Translate([Security.Principal.SecurityIdentifier]).Value
-} catch { }
+$trusted = @($current, 'S-1-5-18', 'S-1-5-32-544',
+    'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464') # Windows TrustedInstaller
 $writeMask = 2 -bor 4 -bor 16 -bor 64 -bor 256 -bor 65536 -bor 262144 -bor 524288
 $ancestorMask = 64 -bor 65536 -bor 262144 -bor 524288
 
 function Assert-Protected([string]$Path, [int]$Mask) {
     $item = Get-Item -LiteralPath $Path -Force
     if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Reparse point.' }
-    $acl = Get-Acl -LiteralPath $Path
+    $sections = [Security.AccessControl.AccessControlSections]::Owner -bor [Security.AccessControl.AccessControlSections]::Access
+    $acl = if ($item.PSIsContainer) {
+        [IO.Directory]::GetAccessControl($Path, $sections)
+    } else {
+        [IO.File]::GetAccessControl($Path, $sections)
+    }
     if ($acl.GetOwner([Security.Principal.SecurityIdentifier]).Value -notin $trusted) { throw 'Unexpected owner.' }
     foreach ($rule in $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
         if ($rule.AccessControlType -eq 'Allow' -and
@@ -69,7 +71,10 @@ try {
             if (!$accounts.Count -or @($accounts | Where-Object { $_ -isnot [string] -or $_ -notmatch '^[^\\/\x00-\x1f]+\\[^\\/\x00-\x1f]+$' -or $_ -ne $_.Trim() -or $_.Length -gt 256 }).Count) { exit 4 }
         } catch { exit 4 }
     }
-} catch { exit 7 }
+} catch {
+    Write-Output "Client folder check failed: $($_.Exception.Message)"
+    exit 7
+}
 }
 
 try {
